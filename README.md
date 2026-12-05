@@ -9,11 +9,11 @@
 <br>
 <div align="center">
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.0+-blue?style=flat-square&logo=flutter)](https://flutter.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.29+-blue?style=flat-square&logo=flutter)](https://flutter.dev)
 [![Firebase](https://img.shields.io/badge/Firebase-Latest-orange?style=flat-square&logo=firebase)](https://firebase.google.com)
 [![Google Generative AI](https://img.shields.io/badge/Google%20Gemini-API-yellow?style=flat-square&logo=google)](https://ai.google.dev)
 [![License](https://img.shields.io/badge/License-GPL%20v3-red?style=flat-square)](LICENSE)
-[![Dart](https://img.shields.io/badge/Dart-2.19+-0175C2?style=flat-square&logo=dart)](https://dart.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.7+-0175C2?style=flat-square&logo=dart)](https://dart.dev)
 
 [🚀 Android App](https://github.com/ysathyasai/StudyHub/releases/download/StudyHub/StudyHub.apk) • [📖 Documentation](https://raw.githubusercontent.com/ysathyasai/StudyHub/main/docs/Group%20Document.pdf) • [🤝 Contributing](https://github.com/ysathyasai/StudyHub?tab=readme-ov-file#-project-team) • [📄 LICENSE](LICENSE)
 
@@ -25,11 +25,11 @@
 
 StudyHub is a comprehensive student productivity ecosystem designed to streamline academic workflows through a unified, intuitive interface. The platform brings together notes, tasks, timetables, performance tracking, study planning, AI-powered learning tools, and career resources—giving students everything they need in one place.
 
-> *A privacy-centric, mobile-first academic companion for modern learners.*
+> A mobile-first academic companion built with Flutter and Firebase.
 
 **Key Philosophy:**
-- 🔒 All data stays private and fully user-controlled
-- ⚡ Lightning-fast, offline-first architecture
+- 🔒 Cloud data access depends on the deployed Firebase rules
+- ⚡ Local preferences and Firebase-backed study data
 - 🎨 Intuitive, modern UI/UX design
 - 🤖 AI-powered personalized learning experiences
 - 📱 Native mobile app with cross-platform support
@@ -69,7 +69,7 @@ Store certificates, academic files, important documents, and digital records sec
 ### 🎓 **Opportunities Hub**
 Discover scholarships, internships, hackathons, competitions, and learning opportunities curated for students.
 
-### 🤖 **AI-Powered Learning Tools** *(Powered by Google Gemini API)*
+### 🤖 **AI-Powered Learning Tools** *(optional integration; not configured in this checkout)*
 - **Auto-Generated Quizzes** – Intelligent quiz generation from notes
 - **Smart Flashcards** – AI-powered spaced repetition learning
 - **Practice Questions** – Targeted problem sets by topic
@@ -89,8 +89,8 @@ Discover scholarships, internships, hackathons, competitions, and learning oppor
 ### **Mobile Framework**
 | Technology | Purpose | Version |
 |---|---|---|
-| **Flutter** | Cross-platform native UI framework | 3.0+ |
-| **Dart** | Programming language | 2.19+ |
+| **Flutter** | Cross-platform native UI framework | 3.29+ |
+| **Dart** | Programming language | 3.7+ |
 
 ### **Backend & Services**
 | Technology | Purpose |
@@ -346,26 +346,8 @@ StudyHub/
 ## 🔐 Data Privacy & Security
 
 ### Firestore Security Model
-StudyHub implements strict privacy controls:
 
-```firestore
-// Only authenticated users can access their own data
-match /users/{userId} {
-  allow read, write: if request.auth.uid == userId;
-}
-
-// All collections follow user-specific access patterns
-match /notes/{noteId} {
-  allow read, write: if resource.data.userId == request.auth.uid;
-}
-```
-
-**Privacy Guarantees:**
-- ✅ End-to-end user isolation via Firestore security rules
-- ✅ No data sharing between users
-- ✅ All personal data encrypted in transit and at rest
-- ✅ No unnecessary data collection
-- ✅ Compliant with academic privacy requirements
+The checked-in [example rules](firestore.rules) scope notes and several other collections to their document owners, while signed-in users can read profile documents. Those rules are not wired into the checked-in `firebase.json` deployment config, and the repository does not supply Storage rules. Review and test your project's deployed Firestore and Storage rules separately before using real student data.
 
 ---
 
@@ -378,68 +360,40 @@ You can check out the [Group Document](https://raw.githubusercontent.com/ysathya
 ## 📦 Installation & Setup
 
 ### **Prerequisites**
-- Flutter SDK (3.0+) – [Install Flutter](https://flutter.dev/docs/get-started/install)
-- Dart SDK (2.19+) – Included with Flutter
-- Android Studio / Xcode (for mobile development)
-- Firebase account (for backend services)
-- Google Gemini API key (for AI features)
 
-### **Step 1: Clone the Repository**
+- Flutter 3.29+ and Dart 3.7+. For the checked-in lockfile, use **Flutter 3.29.3 with Dart 3.7.2** from the [Flutter SDK archive](https://docs.flutter.dev/install/archive).
+- For Android, install the [Flutter Android toolchain](https://docs.flutter.dev/platform-integration/android/setup) and use `flutter doctor` to check it.
+- For a web compile check, no Firebase account is needed. A working sign-in and cloud features require your own Firebase development project.
+
+### **Clone and verify the web build**
 
 ```bash
 git clone https://github.com/ysathyasai/StudyHub.git
 cd StudyHub
+flutter --version
+flutter pub get --enforce-lockfile
+flutter build web --no-pub
 ```
 
-### **Step 2: Install Dependencies**
+A web build produces files in `build/web/`. With the checked-in Firebase examples it opens a setup screen instead of attempting sign-in. A successful build does not validate backend access or permissions.
+
+### **Configure Firebase before running the app**
+
+The checked-in Firebase settings are examples. Do not use them as live credentials or change a shared project for local development.
+
+1. Create a development project and register the platforms you intend to test. The Android application ID in this checkout is `com.studyhub.app`.
+2. Follow the [FlutterFire setup guide](https://firebase.google.com/docs/flutter/setup) and run `flutterfire configure` for your project. For Android, place that project's `google-services.json` in `android/app/` if FlutterFire has not already installed it there.
+3. Enable the sign-in providers you need, configure Firestore and Storage for your development project, and review the security rules before putting any data there. Use only test accounts and data.
 
 ```bash
-flutter pub get
+flutter devices
+flutter run -d chrome        # web, after Firebase setup
+flutter run -d DEVICE_ID     # Android: replace DEVICE_ID with an ID from flutter devices
 ```
 
-### **Step 3: Configure Firebase**
+For an Android debug build after setup, use `flutter build apk --debug`. On Linux or macOS, run `chmod +x android/gradlew` first if the wrapper is not executable. The checked-in release variant uses debug signing; configure your own release signing before distributing a build.
 
-1. Create a Firebase project at [firebase.google.com](https://firebase.google.com)
-2. Add Android and Web apps to your project
-3. Download `google-services.json` (Android) and place in `android/app/`
-4. Also configure the `firebase_options` and `firebase.json` files with the appropriate ID's.
-5. The Firebase Dart configuration will be auto-generated via:
-
-```bash
-flutterfire configure
-```
-
-### **Step 4: Set Up Environment Variables**
-
-Create a `.env` file in the root directory:
-
-```env
-GEMINI_API_KEY=your_google_gemini_api_key
-FIREBASE_PROJECT_ID=studyhub-ebbfc
-```
-
-### **Step 5: Build & Run**
-
-#### **Run on Android Emulator/Device**
-```bash
-flutter run
-```
-
-#### **Run on iOS Simulator/Device**
-```bash
-flutter run -d macos
-# or for physical device
-flutter run -d ios
-```
-
-#### **Build for Release**
-
-**Android:**
-```bash
-flutter build apk --release
-# or for Play Store (AAB format)
-flutter build appbundle --release
-```
+The app does not load a root `.env`. Gemini and search integrations have no working credentials in this checkout. The code screen is a local scratchpad; it does not send or run code. Keep any future provider credentials on a backend, not in source or client builds.
 
 ---
 
@@ -477,6 +431,8 @@ flutter build appbundle --release
 4. See subject-wise analytics
 
 ### **Using AI Tools**
+
+These workflows require a separately configured integration.
 1. Go to **🤖 AI Learning** tab
 2. **Generate Quiz** – Select notes to create auto-quizzes
 3. **Create Flashcards** – AI generates spaced-repetition cards
@@ -501,25 +457,7 @@ flutter build appbundle --release
 
 ### **Google Gemini API Integration** (`lib/services/gemini_service.dart`)
 
-```dart
-// Example: Generate quiz from notes
-Future<List<Question>> generateQuiz(String noteContent) async {
-  final response = await geminiModel.generateContent([
-    Content.text('Generate 5 multiple choice questions from: $noteContent'),
-  ]);
-  // Parse and return questions
-}
-
-// Example: Create flashcards
-Future<List<Flashcard>> createFlashcards(String topic) async {
-  // AI generates question-answer pairs
-}
-
-// Example: Personalized study plan
-Future<StudyPlan> generateStudyPlan(List<Subject> subjects) async {
-  // AI creates optimized learning schedule
-}
-```
+The repository contains an example integration for flashcards, summaries, and quizzes. It is not configured for live use. For a production integration, use a supported server-side or managed solution such as [Firebase AI Logic](https://firebase.google.com/docs/ai-logic) rather than embedding a provider key in Flutter.
 
 ### **Firebase Collections Schema**
 
@@ -557,13 +495,13 @@ final darkColorScheme = ColorScheme.fromSeed(
 
 ### **Supported Platforms**
 
-| Platform | Status | Notes |
-|---|---|---|
-| Android | ✅ Full Support | API 24+ |
-| iOS | ✅ Full Support | iOS 12+ |
-| Web | ✅ Available | Limited features |
-| Windows | ✅ Available | Desktop client |
-| macOS | ✅ Available | Desktop client |
+| Platform | Status in this checkout |
+|---|---|
+| Android | Gradle project included; app minimum is API 23. Requires Firebase and an Android toolchain. |
+| Web | Build target included. Runtime features still depend on Firebase and platform support. |
+| iOS | Partial scaffold; no Xcode project is tracked. |
+| Windows | Scaffold included, but the current Firebase configuration does not support Windows startup. |
+| macOS and Linux | No application targets are tracked. |
 
 ---
 
@@ -586,14 +524,15 @@ final darkColorScheme = ColorScheme.fromSeed(
 - Cache API responses appropriately
 - Use `ChangeNotifier` sparingly (prefer ValueNotifier)
 
-### **Testing**
-```bash
-# Run unit tests
-flutter test
+### **Verification**
 
-# Run integration tests
-flutter test integration_test/
+Use the web compile check in [Installation & Setup](#-installation--setup) to verify the checked-in Flutter project. The startup and scratchpad widget tests run without Firebase:
+
+```bash
+flutter test --no-pub
 ```
+
+There is no integration test suite that exercises the live Firebase backend.
 
 ### **Firebase Best Practices**
 - Index frequently queried fields in Firestore
@@ -674,18 +613,18 @@ We welcome contributions from developers, designers, and students! Whether you'r
 
 ## 👥 Project Team
 
-| Name | Roll Number | Role |
-|---|---|---|
-| **[Yejju Sathya Sai](https://github.com/ysathyasai/)** | 23054-AI-051 | Project Developer and Documentation |
-| **[Mantol Saketh](https://github.com/saketh-nandu/)** | 23054-AI-027 | Core Developmer |
-| **[Ventrapragada Purna Vikas](https://github.com/Purnavikas08/)** | 23054-AI-025 | UI/UX Design & Frontend and Documentation |
-| **[Nanduri Eknadha Adithya Srivatsa](https://github.com/adithyasrivatsa/)** | 23054-AI-033 | 🎯 Project Lead & Full-Stack Developer |
-| **[Katta Tejeshwar](https://github.com/KattaTejeshwar/)** | 23054-AI-053 | Documentation & DevOps |
-| **[Guttapalli Surya Prakash](https://github.com/SuryaGuttapalli/)** | 23054-AI-059 | Mobile Optimization |
-| **[Koganti Sai Charan](https://github.com/KOGANTISAICHARAN)** | 23054-AI-062 | API Integration & Backend |
-| **[Kara Karthikeya](https://github.com/karakarthikeya26-beep/)** | 23054-AI-023 | App Testing |
-| **[Vankodvath Yekeshwar Naik](https://github.com/yekeshwar-naik/)** | 23054-AI-028 | Database & Security |
-| **[Neerati Sri Krishna Teja](https://github.com/srikrishnateja55/)** | 23054-AI-055 | Feature Development |
+| Name | Role |
+|---|---|
+| **[Yejju Sathya Sai](https://github.com/ysathyasai/)** | Project Developer and Documentation |
+| **[Mantol Saketh](https://github.com/saketh-nandu/)** | Core Developer |
+| **[Ventrapragada Purna Vikas](https://github.com/Purnavikas08/)** | UI/UX Design & Frontend and Documentation |
+| **[Nanduri Eknadha Adithya Srivatsa](https://github.com/adithyasrivatsa/)** | 🎯 Project Lead & Full-Stack Developer |
+| **[Katta Tejeshwar](https://github.com/KattaTejeshwar/)** | Documentation & DevOps |
+| **[Guttapalli Surya Prakash](https://github.com/SuryaGuttapalli/)** | Mobile Optimization |
+| **[Koganti Sai Charan](https://github.com/KOGANTISAICHARAN)** | API Integration & Backend |
+| **[Kara Karthikeya](https://github.com/karakarthikeya26-beep/)** | App Testing |
+| **[Vankodvath Yekeshwar Naik](https://github.com/yekeshwar-naik/)** | Database & Security |
+| **[Neerati Sri Krishna Teja](https://github.com/srikrishnateja55/)** | Feature Development |
 
 ### **Institution**
 
