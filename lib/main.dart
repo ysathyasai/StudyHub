@@ -36,12 +36,12 @@ class _SetupRequiredApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         appBar: AppBar(title: const Text('StudyHub setup')),
-        body: const Center(
+        body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 520),
-              child: Text(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: const Text(
                 'Firebase is not configured for this build. '
                 'Follow Installation & Setup in the StudyHub README to connect your development project.',
               ),
