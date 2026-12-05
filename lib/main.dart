@@ -7,22 +7,50 @@ import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Initialize Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
+  final options = DefaultFirebaseOptions.currentPlatform;
+  if (options.projectId == 'your-project-id') {
+    runApp(const _SetupRequiredApp());
+    return;
+  }
+
+  await Firebase.initializeApp(options: options);
   await StorageService.init();
-  
+
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeProvider(),
       child: const MyApp(),
     ),
   );
+}
+
+class _SetupRequiredApp extends StatelessWidget {
+  const _SetupRequiredApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'StudyHub setup',
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        appBar: AppBar(title: const Text('StudyHub setup')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 520),
+              child: Text(
+                'Firebase is not configured for this build. '
+                'Follow Installation & Setup in the StudyHub README to connect your development project.',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
