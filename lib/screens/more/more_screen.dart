@@ -79,8 +79,8 @@ class _MoreScreenState extends State<MoreScreen>
               position: _slideAnimation,
               child: _buildToolCard(
                   context,
-                  'Code Compiler',
-                  'Run code snippets',
+                  'Code scratchpad',
+                  'Draft code locally',
                   Icons.code,
                   Colors.red,
                   () => Navigator.push(context,
