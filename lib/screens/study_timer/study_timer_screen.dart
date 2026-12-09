@@ -16,6 +16,10 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
   Timer? _timer;
   int _completedSessions = 0;
 
+  int get _plannedSeconds => _minutes * 60 + _seconds;
+  bool get _canResume =>
+      _remainingSeconds > 0 && _remainingSeconds < _plannedSeconds;
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -23,22 +27,28 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
   }
 
   void _startTimer() {
+    if (_isRunning) return;
+
     setState(() {
+      if (_remainingSeconds == 0) {
+        _remainingSeconds = _plannedSeconds;
+      }
       _isRunning = true;
-      _remainingSeconds = _minutes * 60 + _seconds;
     });
 
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final finished = _remainingSeconds == 1;
+      if (finished) timer.cancel();
+
       setState(() {
-        if (_remainingSeconds > 0) {
-          _remainingSeconds--;
-        } else {
-          _timer?.cancel();
+        _remainingSeconds--;
+        if (finished) {
           _isRunning = false;
           _completedSessions++;
-          _showCompletionDialog();
         }
       });
+
+      if (finished) _showCompletionDialog();
     });
   }
 
@@ -51,7 +61,7 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
     _timer?.cancel();
     setState(() {
       _isRunning = false;
-      _remainingSeconds = _minutes * 60 + _seconds;
+      _remainingSeconds = _plannedSeconds;
     });
   }
 
@@ -66,7 +76,6 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              _resetTimer();
               _startTimer();
             },
             child: const Text('Start Another'),
@@ -121,7 +130,7 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
                           items: [5, 10, 15, 20, 25, 30, 45, 60].map((m) => DropdownMenuItem(value: m, child: Text('$m'))).toList(),
                           onChanged: (val) => setState(() {
                             _minutes = val ?? 25;
-                            _remainingSeconds = _minutes * 60 + _seconds;
+                            _remainingSeconds = _plannedSeconds;
                           }),
                         ),
                       ),
@@ -143,7 +152,7 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
                           items: [0, 15, 30, 45].map((s) => DropdownMenuItem(value: s, child: Text('$s'))).toList(),
                           onChanged: (val) => setState(() {
                             _seconds = val ?? 0;
-                            _remainingSeconds = _minutes * 60 + _seconds;
+                            _remainingSeconds = _plannedSeconds;
                           }),
                         ),
                       ),
@@ -168,10 +177,17 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (!_isRunning) ...[
-                  ElevatedButton.icon(onPressed: _startTimer, icon: const Icon(Icons.play_arrow), label: const Text('Start'), style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16))),
-                ] else ...[
-                  ElevatedButton.icon(onPressed: _pauseTimer, icon: const Icon(Icons.pause), label: const Text('Pause'), style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16))),
+                ElevatedButton.icon(
+                  onPressed: _isRunning ? _pauseTimer : _startTimer,
+                  icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow),
+                  label: Text(
+                    _isRunning ? 'Pause' : (_canResume ? 'Resume' : 'Start'),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                  ),
+                ),
+                if (_isRunning || _canResume) ...[
                   const SizedBox(width: 16),
                   OutlinedButton.icon(onPressed: _resetTimer, icon: const Icon(Icons.refresh), label: const Text('Reset'), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16))),
                 ],
