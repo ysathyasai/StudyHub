@@ -19,7 +19,7 @@ class StudyScreen extends StatelessWidget {
           _buildToolCard(context, 'Notes', 'Create and organize study notes', Icons.note_outlined, Colors.blue, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotesScreen()))),
           _buildToolCard(context, 'Flashcards', 'Study with digital flashcards', Icons.style_outlined, Colors.purple, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FlashcardsScreen()))),
           _buildToolCard(context, 'Study Timer', 'Pomodoro technique timer', Icons.timer_outlined, Colors.orange, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyTimerScreen()))),
-          _buildToolCard(context, 'Focus Mode', 'Distraction-free studying', Icons.remove_red_eye_outlined, Colors.green, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FocusModeScreen()))),
+          _buildToolCard(context, 'Focus Guide', 'Tips for a study session', Icons.remove_red_eye_outlined, Colors.green, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FocusModeScreen()))),
           _buildToolCard(context, 'Formula Library', 'Quick formula reference', Icons.calculate_outlined, Colors.red, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FormulaLibraryScreen()))),
         ],
       ),
