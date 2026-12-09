@@ -1,3 +1,6 @@
+import 'package:studyhub/models/flashcard_model.dart';
+import 'package:studyhub/models/note_model.dart';
+import 'package:studyhub/models/task_model.dart';
 import 'package:studyhub/services/flashcard_service.dart';
 import 'package:studyhub/services/note_service.dart';
 import 'package:studyhub/services/task_service.dart';
@@ -12,8 +15,16 @@ import 'package:studyhub/screens/timetable/timetable_screen.dart';
 import 'package:studyhub/screens/study_timer/study_timer_screen.dart';
 import 'package:studyhub/screens/more/more_screen.dart';
 
+typedef HomeDashboardData = ({
+  List<TaskModel> tasks,
+  List<NoteModel> notes,
+  List<FlashcardModel> flashcards,
+});
+
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final Future<HomeDashboardData?> Function()? loadDashboard;
+
+  const HomeScreen({super.key, this.loadDashboard});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -28,15 +39,9 @@ class _HomeScreenState extends State<HomeScreen>
   bool _isLoading = true;
   int _taskCount = 0;
   int _dueTodayCount = 0;
-  double _studyHours = 0;
   int _notesCount = 0;
   int _recentNotesCount = 0;
   int _flashcardsCount = 0;
-  int _reviewFlashcardsCount = 0;
-
-  final _taskService = TaskService();
-  final _noteService = NoteService();
-  final _flashcardService = FlashcardService();
 
   @override
   void initState() {
@@ -66,22 +71,27 @@ class _HomeScreenState extends State<HomeScreen>
     super.dispose();
   }
 
+  static Future<HomeDashboardData?> _fetchDashboard() async {
+    final user = await AuthService().getCurrentUser();
+    if (user == null) return null;
+    return (
+      tasks: await TaskService().getAllTasks(user.uid),
+      notes: await NoteService().getAllNotes(user.uid),
+      flashcards: await FlashcardService().getAllFlashcards(user.uid),
+    );
+  }
+
   Future<void> _loadDashboardData() async {
     setState(() => _isLoading = true);
 
     try {
-      final authService = AuthService();
-      final user = await authService.getCurrentUser();
-      
-      if (user == null) {
+      final dashboard = await (widget.loadDashboard ?? _fetchDashboard)();
+      if (!mounted) return;
+      if (dashboard == null) {
         setState(() => _isLoading = false);
         return;
       }
-      
-      final userId = user.uid;
-      final tasks = await _taskService.getAllTasks(userId);
-      final notes = await _noteService.getAllNotes(userId);
-      final flashcards = await _flashcardService.getAllFlashcards(userId);
+      final (:tasks, :notes, :flashcards) = dashboard;
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
@@ -100,19 +110,13 @@ class _HomeScreenState extends State<HomeScreen>
               note.updatedAt.isAfter(now.subtract(const Duration(days: 7))))
           .length;
 
-      // TODO: Implement logic for study hours and flashcards to review
-      const studyHours = 0.0;
-      const reviewFlashcards = 0;
-
       if (mounted) {
         setState(() {
           _taskCount = tasks.length;
           _dueTodayCount = dueToday;
-          _studyHours = studyHours;
           _notesCount = notes.length;
           _recentNotesCount = recentNotes;
           _flashcardsCount = flashcards.length;
-          _reviewFlashcardsCount = reviewFlashcards;
           _isLoading = false;
         });
         _animationController.forward();
@@ -207,18 +211,25 @@ class _HomeScreenState extends State<HomeScreen>
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
-                                          child: GestureDetector(
-                                            onTap: () => Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        const StudyTimerScreen())),
-                                            child: StatCard(
-                                                title: 'Study Hours',
-                                                value: '${_studyHours}h',
-                                                subtitle: 'this week',
-                                                icon: Icons.timer_outlined,
-                                                color: Colors.green),
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    const StudyTimerScreen(),
+                                              ),
+                                            ),
+                                            icon: const Icon(Icons.timer_outlined),
+                                            label: const Text(
+                                              'Open study timer',
+                                              textAlign: TextAlign.center,
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 24,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -253,8 +264,7 @@ class _HomeScreenState extends State<HomeScreen>
                                             child: StatCard(
                                                 title: 'Flashcards',
                                                 value: '$_flashcardsCount',
-                                                subtitle:
-                                                    '$_reviewFlashcardsCount to review',
+                                                subtitle: 'Saved cards',
                                                 icon: Icons.style_outlined,
                                                 color: Colors.purple),
                                           ),
