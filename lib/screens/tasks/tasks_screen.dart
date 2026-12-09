@@ -9,12 +9,14 @@ class TasksScreen extends StatefulWidget {
   final Stream<List<TaskModel>>? tasksStream;
   final Future<String?> Function()? loadUserId;
   final Future<void> Function(TaskModel)? saveTask;
+  final Future<void> Function(String, bool)? setTaskCompleted;
 
   const TasksScreen({
     super.key,
     this.tasksStream,
     this.loadUserId,
     this.saveTask,
+    this.setTaskCompleted,
   });
 
   @override
@@ -29,9 +31,35 @@ class _TasksScreenState extends State<TasksScreen> {
   Future<String?> _currentUserId() async =>
       (await _authService.getCurrentUser())?.uid;
 
-  Future<void> _toggleTaskCompletion(TaskModel task) async {
-    final updatedTask = task.copyWith(isCompleted: !task.isCompleted);
-    await _taskService.saveTask(updatedTask);
+  final _pendingCompletion = <String>{};
+  late final Stream<List<TaskModel>> _ownerTasks = _watchTasks();
+
+  Stream<List<TaskModel>> _watchTasks() async* {
+    final user = await _authService.getCurrentUser();
+    if (user == null) {
+      yield const <TaskModel>[];
+    } else {
+      yield* _taskService.getTasksStream(user.uid);
+    }
+  }
+
+  Future<void> _setCompletion(String taskId, bool completed) async {
+    if (_pendingCompletion.contains(taskId)) return;
+    setState(() => _pendingCompletion.add(taskId));
+    try {
+      await (widget.setTaskCompleted ?? _taskService.setTaskCompleted)(
+        taskId,
+        completed,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update this task. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pendingCompletion.remove(taskId));
+    }
   }
 
   Future<void> _showAddTaskDialog() async {
@@ -133,9 +161,7 @@ class _TasksScreenState extends State<TasksScreen> {
         ],
       ),
       body: StreamBuilder<List<TaskModel>>(
-        stream: widget.tasksStream ?? _authService.getCurrentUser().then((user) =>
-          user != null ? _taskService.getTasksStream(user.uid) : Stream.value(<TaskModel>[])
-        ).asStream().asyncExpand((stream) => stream),
+        stream: widget.tasksStream ?? _ownerTasks,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -213,7 +239,16 @@ class _TasksScreenState extends State<TasksScreen> {
                               ),
                               child: ListTile(
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                leading: Checkbox(value: task.isCompleted, onChanged: (_) => _toggleTaskCompletion(task)),
+                                leading: Checkbox(
+                                  value: task.isCompleted,
+                                  onChanged: _pendingCompletion.contains(task.id)
+                                      ? null
+                                      : (value) {
+                                          if (value != null) {
+                                            _setCompletion(task.id, value);
+                                          }
+                                        },
+                                ),
                                 title: Text(task.title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, decoration: task.isCompleted ? TextDecoration.lineThrough : null)),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
