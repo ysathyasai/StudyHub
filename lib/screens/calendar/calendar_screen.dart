@@ -9,7 +9,16 @@ class CalendarScreen extends StatefulWidget {
   final Stream<List<CalendarEventModel>>? eventsStream;
   final DateTime? initialDate;
 
-  const CalendarScreen({super.key, this.eventsStream, this.initialDate});
+  final Future<String?> Function()? loadUserId;
+  final Future<void> Function(CalendarEventModel)? saveEvent;
+
+  const CalendarScreen({
+    super.key,
+    this.eventsStream,
+    this.initialDate,
+    this.loadUserId,
+    this.saveEvent,
+  });
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -40,12 +49,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }).toList();
   }
 
+  Future<String?> _currentUserId() async =>
+      (await _authService.getCurrentUser())?.uid;
+
+  static Future<DateTime?> _pickEndpoint(
+    BuildContext context,
+    DateTime current,
+  ) async {
+    final initialDay = DateUtils.dateOnly(current);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final horizon = DateTime(today.year, today.month, today.day + 365);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initialDay,
+      firstDate: initialDay.isBefore(today) ? initialDay : today,
+      lastDate: initialDay.isAfter(horizon) ? initialDay : horizon,
+    );
+    if (date == null || !context.mounted) return null;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (time == null) return null;
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+
   Future<void> _showAddEventDialog() async {
     final titleController = TextEditingController();
     final descController = TextEditingController();
     final locationController = TextEditingController();
-    DateTime startTime = _selectedDate.copyWith(hour: 10, minute: 0);
-    DateTime endTime = _selectedDate.copyWith(hour: 11, minute: 0);
+    final day = _selectedDate;
+    DateTime startTime = DateTime(day.year, day.month, day.day, 10);
+    DateTime endTime = DateTime(day.year, day.month, day.day, 11);
+    var showRangeError = false;
 
     await showDialog(
       context: context,
@@ -80,20 +117,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       Text(DateFormat('MMM d, y - HH:mm').format(startTime)),
                   trailing: const Icon(Icons.access_time),
                   onTap: () async {
-                    final date = await showDatePicker(
-                        context: context,
-                        initialDate: startTime,
-                        firstDate: DateTime.now(),
-                        lastDate:
-                            DateTime.now().add(const Duration(days: 365)));
-                    if (date != null) {
-                      final time = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay.fromDateTime(startTime));
-                      if (time != null) {
-                        setDialogState(() => startTime = date.copyWith(
-                            hour: time.hour, minute: time.minute));
-                      }
+                    final value = await _pickEndpoint(context, startTime);
+                    if (value != null && context.mounted) {
+                      setDialogState(() {
+                        startTime = value;
+                        showRangeError = false;
+                      });
                     }
                   },
                 ),
@@ -103,23 +132,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       Text(DateFormat('MMM d, y - HH:mm').format(endTime)),
                   trailing: const Icon(Icons.access_time),
                   onTap: () async {
-                    final date = await showDatePicker(
-                        context: context,
-                        initialDate: endTime,
-                        firstDate: DateTime.now(),
-                        lastDate:
-                            DateTime.now().add(const Duration(days: 365)));
-                    if (date != null) {
-                      final time = await showTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay.fromDateTime(endTime));
-                      if (time != null) {
-                        setDialogState(() => endTime = date.copyWith(
-                            hour: time.hour, minute: time.minute));
-                      }
+                    final value = await _pickEndpoint(context, endTime);
+                    if (value != null && context.mounted) {
+                      setDialogState(() {
+                        endTime = value;
+                        showRangeError = false;
+                      });
                     }
                   },
                 ),
+                if (showRangeError)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'End time must be after start time.',
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -130,12 +159,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ElevatedButton(
               onPressed: () async {
                 if (titleController.text.isEmpty) return;
-                final user = await _authService.getCurrentUser();
-                if (user == null) return;
+                if (!endTime.isAfter(startTime)) {
+                  setDialogState(() => showRangeError = true);
+                  return;
+                }
+                final userId = await (widget.loadUserId ?? _currentUserId)();
+                if (userId == null || !context.mounted) return;
                 final now = DateTime.now();
                 final event = CalendarEventModel(
                     id: const Uuid().v4(),
-                    userId: user.uid,
+                    userId: userId,
                     title: titleController.text,
                     description: descController.text.isEmpty
                         ? null
@@ -147,7 +180,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         : locationController.text,
                     createdAt: now,
                     updatedAt: now);
-                await _calendarService.saveEvent(event);
+                await (widget.saveEvent ?? _calendarService.saveEvent)(event);
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text('Add'),
