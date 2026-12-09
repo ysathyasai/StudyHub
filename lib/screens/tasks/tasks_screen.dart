@@ -6,16 +6,28 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key});
+  final Stream<List<TaskModel>>? tasksStream;
+  final Future<String?> Function()? loadUserId;
+  final Future<void> Function(TaskModel)? saveTask;
+
+  const TasksScreen({
+    super.key,
+    this.tasksStream,
+    this.loadUserId,
+    this.saveTask,
+  });
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
 }
 
 class _TasksScreenState extends State<TasksScreen> {
-  final _taskService = TaskService();
-  final _authService = AuthService();
+  late final _taskService = TaskService();
+  late final _authService = AuthService();
   bool _showCompleted = true;
+
+  Future<String?> _currentUserId() async =>
+      (await _authService.getCurrentUser())?.uid;
 
   Future<void> _toggleTaskCompletion(TaskModel task) async {
     final updatedTask = task.copyWith(isCompleted: !task.isCompleted);
@@ -27,6 +39,7 @@ class _TasksScreenState extends State<TasksScreen> {
     final descController = TextEditingController();
     TaskPriority priority = TaskPriority.medium;
     TaskCategory category = TaskCategory.personal;
+    DateTime? dueDate;
 
     await showDialog(
       context: context,
@@ -54,6 +67,39 @@ class _TasksScreenState extends State<TasksScreen> {
                   items: TaskCategory.values.map((c) => DropdownMenuItem(value: c, child: Text(c.name.toUpperCase()))).toList(),
                   onChanged: (val) => setDialogState(() => category = val ?? TaskCategory.personal),
                 ),
+                const SizedBox(height: 12),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Tooltip(
+                      message: 'Choose due date',
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.calendar_today),
+                        label: Text(dueDate == null
+                            ? 'Due date (optional)'
+                            : DateFormat.yMMMd().format(dueDate!)),
+                        onPressed: () async {
+                          final today = DateUtils.dateOnly(DateTime.now());
+                          final chosen = await showDatePicker(
+                            context: context,
+                            initialDate: dueDate ?? today,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(today.year + 10, 12, 31),
+                          );
+                          if (context.mounted && chosen != null) {
+                            setDialogState(() => dueDate = DateUtils.dateOnly(chosen));
+                          }
+                        },
+                      ),
+                    ),
+                    if (dueDate != null)
+                      IconButton(
+                        tooltip: 'Clear due date',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () => setDialogState(() => dueDate = null),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -62,11 +108,11 @@ class _TasksScreenState extends State<TasksScreen> {
             ElevatedButton(
               onPressed: () async {
                 if (titleController.text.isEmpty) return;
-                final user = await _authService.getCurrentUser();
-                if (user == null) return;
+                final userId = await (widget.loadUserId ?? _currentUserId)();
+                if (!context.mounted || userId == null) return;
                 final now = DateTime.now();
-                final task = TaskModel(id: const Uuid().v4(), userId: user.uid, title: titleController.text, description: descController.text.isEmpty ? null : descController.text, priority: priority, category: category, createdAt: now, updatedAt: now);
-                await _taskService.saveTask(task);
+                final task = TaskModel(id: const Uuid().v4(), userId: userId, title: titleController.text, description: descController.text.isEmpty ? null : descController.text, priority: priority, category: category, dueDate: dueDate, createdAt: now, updatedAt: now);
+                await (widget.saveTask ?? _taskService.saveTask)(task);
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text('Add'),
@@ -87,7 +133,7 @@ class _TasksScreenState extends State<TasksScreen> {
         ],
       ),
       body: StreamBuilder<List<TaskModel>>(
-        stream: _authService.getCurrentUser().then((user) => 
+        stream: widget.tasksStream ?? _authService.getCurrentUser().then((user) =>
           user != null ? _taskService.getTasksStream(user.uid) : Stream.value(<TaskModel>[])
         ).asStream().asyncExpand((stream) => stream),
         builder: (context, snapshot) {
@@ -177,17 +223,22 @@ class _TasksScreenState extends State<TasksScreen> {
                                       Text(task.description!, style: Theme.of(context).textTheme.bodySmall),
                                     ],
                                     const SizedBox(height: 8),
-                                    Row(
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
                                         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: _getPriorityColor(task.priority).withOpacity(0.1), borderRadius: BorderRadius.circular(8)), child: Text(task.priority.name.toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: _getPriorityColor(task.priority), fontWeight: FontWeight.w600))),
-                                        const SizedBox(width: 8),
                                         Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(8)), child: Text(task.category.name.toUpperCase(), style: Theme.of(context).textTheme.bodySmall)),
-                                        if (task.dueDate != null) ...[
-                                          const SizedBox(width: 8),
-                                          Icon(Icons.calendar_today, size: 12, color: Theme.of(context).colorScheme.secondary),
-                                          const SizedBox(width: 4),
-                                          Text(DateFormat('MMM d').format(task.dueDate!), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.secondary)),
-                                        ],
+                                        if (task.dueDate != null)
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.calendar_today, size: 12, color: Theme.of(context).colorScheme.secondary),
+                                              const SizedBox(width: 4),
+                                              Text(DateFormat('MMM d').format(task.dueDate!), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.secondary)),
+                                            ],
+                                          ),
                                       ],
                                     ),
                                   ],
