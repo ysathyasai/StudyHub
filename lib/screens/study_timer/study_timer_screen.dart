@@ -95,7 +95,7 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Study Timer')),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
@@ -112,8 +112,10 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
             ),
             const SizedBox(height: 40),
             if (!_isRunning)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 24,
+                runSpacing: 12,
                 children: [
                   Column(
                     children: [
@@ -136,7 +138,6 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 24),
                   Column(
                     children: [
                       Text('Seconds', style: Theme.of(context).textTheme.bodySmall),
@@ -161,21 +162,42 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
                 ],
               ),
             const SizedBox(height: 40),
-            Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Theme.of(context).cardColor,
-                border: Border.all(color: Theme.of(context).colorScheme.primary, width: 8),
-              ),
-              child: Center(
-                child: Text(_formatTime(_remainingSeconds), style: Theme.of(context).textTheme.displayLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 64)),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Theme.of(context).cardColor,
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 8,
+                    ),
+                  ),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _formatTime(_remainingSeconds),
+                          style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 64,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-            const Spacer(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            const SizedBox(height: 24),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 16,
+              runSpacing: 12,
               children: [
                 ElevatedButton.icon(
                   onPressed: _isRunning ? _pauseTimer : _startTimer,
@@ -188,7 +210,6 @@ class _StudyTimerScreenState extends State<StudyTimerScreen> {
                   ),
                 ),
                 if (_isRunning || _canResume) ...[
-                  const SizedBox(width: 16),
                   OutlinedButton.icon(onPressed: _resetTimer, icon: const Icon(Icons.refresh), label: const Text('Reset'), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16))),
                 ],
               ],
