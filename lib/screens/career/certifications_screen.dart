@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,7 +12,13 @@ import '../../services/certification_service.dart';
 class CertificationsScreen extends StatefulWidget {
   final Future<bool> Function(Uri)? openCredentialLink;
 
-  const CertificationsScreen({super.key, this.openCredentialLink});
+  final Future<OpenResult> Function(String)? openCertificatePdf;
+
+  const CertificationsScreen({
+    super.key,
+    this.openCredentialLink,
+    this.openCertificatePdf,
+  });
 
   @override
   State<CertificationsScreen> createState() => _CertificationsScreenState();
@@ -65,6 +72,72 @@ class _CertificationsScreenState extends State<CertificationsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not open the credential link.')),
       );
+    }
+  }
+
+  static Future<OpenResult> _openPdfOnMobile(String filePath) {
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      return Future.value(OpenResult(type: ResultType.error));
+    }
+    return OpenFilex.open(
+      filePath,
+      type: 'application/pdf',
+      uti: 'com.adobe.pdf',
+    );
+  }
+
+  void _showPdfMessage(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _viewCertificateFile(String filePath) async {
+    if (!path.isAbsolute(filePath) ||
+        path.extension(filePath).toLowerCase() != '.pdf') {
+      _showPdfMessage('Only PDF attachments can be opened here.');
+      return;
+    }
+
+    const missing = 'This PDF is no longer available. Attach it again.';
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        _showPdfMessage(missing);
+        return;
+      }
+      final reader = await file.open();
+      late final bool hasPdfHeader;
+      try {
+        final bytes = await reader.read(5);
+        hasPdfHeader = String.fromCharCodes(bytes) == '%PDF-';
+      } finally {
+        await reader.close();
+      }
+      if (!hasPdfHeader) {
+        _showPdfMessage('This attachment is not a PDF.');
+        return;
+      }
+
+      if (!mounted) return;
+      final result = await (widget.openCertificatePdf ?? _openPdfOnMobile)(
+        filePath,
+      );
+      switch (result.type) {
+        case ResultType.done:
+          return;
+        case ResultType.fileNotFound:
+          _showPdfMessage(missing);
+        case ResultType.noAppToOpen:
+          _showPdfMessage('No PDF viewer is available on this device.');
+        case ResultType.permissionDenied:
+        case ResultType.error:
+          _showPdfMessage('Could not open the attached PDF.');
+      }
+    } catch (_) {
+      _showPdfMessage('Could not open the attached PDF.');
     }
   }
 
@@ -497,24 +570,7 @@ class _CertificationsScreenState extends State<CertificationsScreen> {
                   if (cert.filePath != null)
                     Expanded(
                       child: InkWell(
-                        onTap: () {
-                          try {
-                            final file = File(cert.filePath!);
-                            if (file.existsSync()) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Opening file: ${path.basename(cert.filePath!)}',
-                                  ),
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error opening file: $e')),
-                            );
-                          }
-                        },
+                        onTap: () => _viewCertificateFile(cert.filePath!),
                         child: Row(
                           children: [
                             const Icon(Icons.file_present, color: Colors.green),
