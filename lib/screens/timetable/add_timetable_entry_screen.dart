@@ -134,6 +134,15 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
 
   Future<void> _saveEntry() async {
     if (_isLoading || !_formKey.currentState!.validate()) return;
+    if (!_endTime.isAfter(_startTime)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('End time must be after start time on the same day.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
     final selectedPdf = _pdfFile;
     final selectedImage = _imageFile;
