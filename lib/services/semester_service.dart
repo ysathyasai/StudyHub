@@ -46,10 +46,9 @@ class SemesterService {
   }
 
   // Calculate statistics
-  Map<String, dynamic> calculateStatistics(List<SemesterResult> results) {
+  static Map<String, dynamic> calculateStatistics(List<SemesterResult> results) {
     if (results.isEmpty) {
       return {
-        'overallCGPA': 0.0,
         'totalCredits': 0,
         'totalSubjects': 0,
         'passedSubjects': 0,
@@ -58,7 +57,6 @@ class SemesterService {
       };
     }
 
-    double totalCGPA = 0;
     int totalCredits = 0;
     int totalSubjects = 0;
     int passedSubjects = 0;
@@ -66,7 +64,6 @@ class SemesterService {
     double totalPercentage = 0;
 
     for (var result in results) {
-      totalCGPA += result.cgpa;
       totalCredits += result.creditsEarned;
       
       for (var subject in result.subjects) {
@@ -81,7 +78,6 @@ class SemesterService {
     }
 
     return {
-      'overallCGPA': totalCGPA / results.length,
       'totalCredits': totalCredits,
       'totalSubjects': totalSubjects,
       'passedSubjects': passedSubjects,

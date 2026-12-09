@@ -5,7 +5,9 @@ import 'package:studyhub/services/auth_service.dart';
 import 'package:studyhub/screens/semester_overview/add_semester_result_screen.dart';
 
 class SemesterOverviewScreen extends StatefulWidget {
-  const SemesterOverviewScreen({super.key});
+  const SemesterOverviewScreen({super.key, this.loadReports});
+
+  final Future<List<SemesterResult>> Function()? loadReports;
 
   @override
   State<SemesterOverviewScreen> createState() => _SemesterOverviewScreenState();
@@ -13,8 +15,6 @@ class SemesterOverviewScreen extends StatefulWidget {
 
 class _SemesterOverviewScreenState extends State<SemesterOverviewScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final _semesterService = SemesterService();
-  final _authService = AuthService();
   
   List<SemesterResult> _results = [];
   bool _isLoading = true;
@@ -33,14 +33,20 @@ class _SemesterOverviewScreenState extends State<SemesterOverviewScreen> with Si
     super.dispose();
   }
 
+  Future<List<SemesterResult>?> _loadUserReports() async {
+    final user = await AuthService().getCurrentUser();
+    if (user == null) return null;
+    return SemesterService().getAllResults(user.uid);
+  }
+
   Future<void> _loadResults() async {
     setState(() => _isLoading = true);
     
     try {
-      final user = await _authService.getCurrentUser();
-      if (user != null) {
-        final results = await _semesterService.getAllResults(user.uid);
-        final stats = _semesterService.calculateStatistics(results);
+      final loader = widget.loadReports ?? _loadUserReports;
+      final results = await loader();
+      if (results != null) {
+        final stats = SemesterService.calculateStatistics(results);
         
         if (mounted) {
           setState(() {
@@ -255,8 +261,8 @@ class _SemesterOverviewScreenState extends State<SemesterOverviewScreen> with Si
                       children: [
                         Expanded(
                           child: _buildStatCard(
-                            'Overall CGPA',
-                            _statistics['overallCGPA']?.toStringAsFixed(2) ?? '0.00',
+                            'Saved Reports',
+                            _results.length.toString(),
                             Icons.school,
                             Colors.blue,
                           ),
