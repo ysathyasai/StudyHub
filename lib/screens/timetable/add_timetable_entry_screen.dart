@@ -7,10 +7,35 @@ import 'package:uuid/uuid.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
+typedef TimetableAttachmentCopy =
+    Future<String?> Function(String userId, String entryId, File file, String type);
+
+class _AttachmentCopyException implements Exception {
+  final String attachment;
+
+  const _AttachmentCopyException(this.attachment);
+
+  String get message => 'Could not copy the $attachment. Choose it again and retry.';
+}
+
 class AddTimetableEntryScreen extends StatefulWidget {
   final TimetableEntry? entry;
 
-  const AddTimetableEntryScreen({super.key, this.entry});
+  final Future<String?> Function()? loadUserId;
+  final Future<File?> Function()? pickPdf;
+  final Future<File?> Function()? pickImage;
+  final TimetableAttachmentCopy? copyAttachment;
+  final Future<void> Function(TimetableEntry)? writeEntry;
+
+  const AddTimetableEntryScreen({
+    super.key,
+    this.entry,
+    this.loadUserId,
+    this.pickPdf,
+    this.pickImage,
+    this.copyAttachment,
+    this.writeEntry,
+  });
 
   @override
   State<AddTimetableEntryScreen> createState() => _AddTimetableEntryScreenState();
@@ -18,8 +43,7 @@ class AddTimetableEntryScreen extends StatefulWidget {
 
 class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _timetableService = TimetableService();
-  final _authService = AuthService();
+  late final _timetableService = TimetableService();
   
   late TextEditingController _courseNameController;
   late TextEditingController _courseCodeController;
@@ -81,56 +105,73 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPDF() async {
+  static Future<File?> _pickPdfFromDevice() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
     );
+    final path = result?.files.single.path;
+    return path == null ? null : File(path);
+  }
 
-    if (result != null && result.files.single.path != null) {
-      setState(() {
-        _pdfFile = File(result.files.single.path!);
-      });
-    }
+  static Future<File?> _pickImageFromDevice() async {
+    final result = await ImagePicker().pickImage(source: ImageSource.gallery);
+    return result == null ? null : File(result.path);
+  }
+
+  Future<void> _pickPDF() async {
+    final file = await (widget.pickPdf ?? _pickPdfFromDevice)();
+    if (mounted && !_isLoading && file != null) setState(() => _pdfFile = file);
   }
 
   Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final result = await picker.pickImage(source: ImageSource.gallery);
-
-    if (result != null) {
-      setState(() {
-        _imageFile = File(result.path);
-      });
-    }
+    final file = await (widget.pickImage ?? _pickImageFromDevice)();
+    if (mounted && !_isLoading && file != null) setState(() => _imageFile = file);
   }
 
+  static Future<String?> _loadUserId() async =>
+      (await AuthService().getCurrentUser())?.uid;
+
   Future<void> _saveEntry() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+
+    final selectedPdf = _pdfFile;
+    final selectedImage = _imageFile;
 
     setState(() => _isLoading = true);
 
     try {
-      final user = await _authService.getCurrentUser();
-      if (user == null) throw 'User not logged in';
+      final userId = await (widget.loadUserId ?? _loadUserId)();
+      if (userId == null) throw 'User not logged in';
 
       final entryId = widget.entry?.id ?? const Uuid().v4();
       String? pdfPath = _existingPdfPath;
       String? imagePath = _existingImagePath;
 
-      // Save PDF locally if selected
-      if (_pdfFile != null) {
-        pdfPath = await _timetableService.saveFileLocally(user.uid, entryId, _pdfFile!, 'pdf');
+      Future<String> copy(File file, String type, String label) async {
+        String? path;
+        try {
+          path = await (widget.copyAttachment ?? _timetableService.saveFileLocally)(
+            userId, entryId, file, type,
+          );
+        } catch (_) {
+          throw _AttachmentCopyException(label);
+        }
+        if (path == null) throw _AttachmentCopyException(label);
+        return path;
       }
 
-      // Save image locally if selected
-      if (_imageFile != null) {
-        imagePath = await _timetableService.saveFileLocally(user.uid, entryId, _imageFile!, 'image');
+      if (selectedPdf != null) {
+        pdfPath = await copy(selectedPdf, 'pdf', 'PDF');
       }
+      if (selectedImage != null) {
+        imagePath = await copy(selectedImage, 'image', 'image');
+      }
+      if (!mounted) return;
 
       final entry = TimetableEntry(
         id: entryId,
-        userId: user.uid,
+        userId: userId,
         courseName: _courseNameController.text.trim(),
         courseCode: _courseCodeController.text.trim().isEmpty ? null : _courseCodeController.text.trim(),
         instructor: _instructorController.text.trim().isEmpty ? null : _instructorController.text.trim(),
@@ -146,7 +187,7 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
         updatedAt: DateTime.now(),
       );
 
-      await _timetableService.saveEntry(entry);
+      await (widget.writeEntry ?? _timetableService.saveEntry)(entry);
 
       if (mounted) {
         Navigator.pop(context, true);
@@ -157,7 +198,10 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(e is _AttachmentCopyException ? e.message : 'Error: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -312,7 +356,7 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _pickPDF,
+                    onPressed: _isLoading ? null : _pickPDF,
                     icon: const Icon(Icons.picture_as_pdf),
                     label: Text(_pdfFile != null ? 'PDF Selected' : _existingPdfPath != null ? 'Change PDF' : 'Add PDF'),
                   ),
@@ -320,7 +364,7 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _pickImage,
+                    onPressed: _isLoading ? null : _pickImage,
                     icon: const Icon(Icons.image),
                     label: Text(_imageFile != null ? 'Image Selected' : _existingImagePath != null ? 'Change Image' : 'Add Image'),
                   ),
@@ -334,7 +378,7 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
                 title: Text(_pdfFile?.path.split('/').last ?? 'Existing PDF'),
                 trailing: IconButton(
                   icon: const Icon(Icons.close),
-                  onPressed: () => setState(() {
+                  onPressed: _isLoading ? null : () => setState(() {
                     _pdfFile = null;
                     _existingPdfPath = null;
                   }),
@@ -350,7 +394,7 @@ class _AddTimetableEntryScreenState extends State<AddTimetableEntryScreen> {
                 title: Text(_imageFile?.path.split('/').last ?? 'Existing Image'),
                 trailing: IconButton(
                   icon: const Icon(Icons.close),
-                  onPressed: () => setState(() {
+                  onPressed: _isLoading ? null : () => setState(() {
                     _imageFile = null;
                     _existingImagePath = null;
                   }),
