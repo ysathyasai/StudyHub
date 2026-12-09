@@ -37,34 +37,25 @@ StudyHub is a comprehensive student productivity ecosystem designed to streamlin
 ## ✨ Core Features
 
 ### 📖 **Notes Manager**
-Organize subjects, chapters, and study materials with a structured, hierarchical interface. Create rich-text notes with formatting, images, and attachments.
+Create and manually save text notes, mark favorites, and search loaded notes by title, content, or tag.
 
 ### 🗓️ **Smart Timetable**
-Create, visualize, and manage class schedules, exams, and weekly routines with calendar integration and smart reminders.
+Manage a weekly class schedule with rooms, instructors, and optional local PDF or image attachments. Use Calendar separately for dated events.
 
 ### 📊 **Performance Tracker**
-- Semester-wise GPA/CGPA tracking
-- Grade analytics and trends visualization
-- Subject-wise performance analysis
-- Academic insights dashboard
+View saved semester reports and the CGPA entered for each report. Analytics counts saved reports rather than averaging cumulative CGPAs.
 
 ### 📌 **Tasks & Assignments**
-Track deadlines, set priorities, mark completion status, and receive smart notifications for upcoming assignments.
-
-### 🔥 **Habit Tracker**
-Monitor study habits and build consistency with analytics-backed insights. Track daily study sessions, focus time, and productivity metrics.
-
-### 📕 **Syllabus Progress**
-Track completion percentage for each subject, monitor chapter progress, and stay exam-ready with coverage analytics.
+Set task priorities, categories, and optional due dates. Mark tasks complete and see the number due today on Home. This checkout does not schedule task reminders.
 
 ### 🔢 **Formula & Reference Book**
 Maintain formulas, shortcuts, legal definitions, concepts, and quick-reference materials for each subject.
 
 ### ⏱️ **Pomodoro Timer**
-Boost focus using scientifically proven study cycles (25 min focus + 5 min break). Customizable intervals and session tracking.
+Set a countdown, pause or resume it, and reset it. The Focus Guide offers study tips without muting notifications or blocking apps.
 
-### 📁 **Document Vault**
-Store certificates, academic files, important documents, and digital records securely with cloud backup.
+### 📁 **Certifications**
+Keep certification records in local app storage with optional public HTTPS links, photos, or files. This is not a cloud backup.
 
 ### 🎓 **Opportunities Hub**
 Discover scholarships, internships, hackathons, competitions, and learning opportunities curated for students.
@@ -405,30 +396,22 @@ The app does not load a root `.env`. Gemini and search integrations have no work
 3. Complete your profile setup
 
 ### **Creating Notes**
-1. Navigate to **📖 Notes** tab
-2. Tap **"+"** to create a new note
-3. Select subject and chapter
-4. Add title, content, and media (images, attachments)
-5. Save automatically or manually via the save button
+1. Open **Study → Notes** and tap **+**.
+2. Enter a title and text, then tap the checkmark to save. If saving fails, the draft stays in the editor for retry.
+3. Use the search icon to find a note by title, text, or tag.
 
 ### **Managing Tasks**
-1. Go to **📌 Tasks** tab
-2. Tap **"New Task"** to add an assignment
-3. Set title, due date, priority, and subject
-4. Receive notifications before deadline
-5. Mark as complete when done
+1. Open **Schedule → To-Do Lists** and tap **+**.
+2. Enter a title and choose priority, category, and an optional due date.
+3. Use the checkbox to mark a task complete. The due date feeds the Home count, not a notification.
 
 ### **Viewing Timetable**
-1. Open **🗓️ Timetable** tab
-2. Add classes, exams, or events
-3. View week/month view
-4. Set reminders for classes
+1. Open **Schedule → Timetable** and add a class with a weekday and times.
+2. Attach a PDF or image if needed. Attachment files are copied to this device; the saved path is not a file backup or a cross-device copy.
+3. Open **Schedule → Calendar** for separate dated events, including events that continue past midnight.
 
 ### **Tracking Performance**
-1. Enter **📊 Performance Tracker**
-2. Add semester results and grades
-3. View GPA/CGPA trends
-4. See subject-wise analytics
+Open **Schedule → Semester Overview**. **Results** shows the report values you saved; **Analytics** shows a saved-report count and statistics, not a calculated overall CGPA.
 
 ### **Using AI Tools**
 
@@ -439,17 +422,15 @@ These workflows require a separately configured integration.
 4. **Get Study Plan** – Receive personalized learning roadmap
 5. **Summarize Content** – Auto-generate summaries from notes
 
-### **Document Vault**
-1. Tap **📁 Document Vault**
-2. Upload certificates, PDFs, or academic documents
-3. Organize by category
-4. Retrieve anytime offline
+### **Viewing Certifications**
+1. Open **Career → Certifications** and tap **Add Certification**.
+2. Add the name and issuer, plus an optional public HTTPS credential link, photo, or file.
+3. Use **View Certificate** to open a saved link. On Android or iOS, use **View File** for an available local PDF. Keep original files: a picked file's local path may stop working if it is moved or removed.
 
 ### **Explore Opportunities**
 1. Visit **🎓 Opportunities Hub**
 2. Browse scholarships, internships, hackathons
 3. Save to favorites
-4. Set reminders for application deadlines
 
 ---
 
@@ -526,13 +507,14 @@ final darkColorScheme = ColorScheme.fromSeed(
 
 ### **Verification**
 
-Use the web compile check in [Installation & Setup](#-installation--setup) to verify the checked-in Flutter project. The startup and scratchpad widget tests run without Firebase:
+Run the locked Flutter tests from the repository root with Flutter 3.29.3 and Dart 3.7.2:
 
 ```bash
-flutter test --no-pub
+flutter pub get --enforce-lockfile
+flutter test --no-pub --reporter expanded
 ```
 
-There is no integration test suite that exercises the live Firebase backend.
+The [Flutter checks workflow](.github/workflows/flutter-tests.yml) runs them on GitHub for pull requests to `main` and pushes to `main`. The suite uses synthetic data and fake persistence where applicable. It does not require a configured Firebase account, run against a live backend, or validate an Android APK on a device. See [Installation & Setup](#-installation--setup) for the separate web compile check.
 
 ### **Firebase Best Practices**
 - Index frequently queried fields in Firestore
