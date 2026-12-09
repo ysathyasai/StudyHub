@@ -40,13 +40,33 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  List<CalendarEventModel> _getEventsForDate(DateTime date, List<CalendarEventModel> events) {
+  List<CalendarEventModel> _getEventsForDate(
+    DateTime date,
+    List<CalendarEventModel> events,
+  ) {
+    final dayStart = DateUtils.dateOnly(date);
+    final nextDay = DateTime(date.year, date.month, date.day + 1);
     return events.where((event) {
-      final eventDate = DateTime(
-          event.startTime.year, event.startTime.month, event.startTime.day);
-      final selectedDate = DateTime(date.year, date.month, date.day);
-      return eventDate.isAtSameMomentAs(selectedDate);
+      if (event.isAllDay) {
+        return DateUtils.isSameDay(event.startTime, dayStart);
+      }
+      if (!event.endTime.isAfter(event.startTime)) {
+        return DateUtils.isSameDay(event.startTime.toLocal(), dayStart);
+      }
+      // Treat the end as exclusive: an event ending at midnight does not
+      // occupy the following day.
+      return event.startTime.isBefore(nextDay) &&
+          event.endTime.isAfter(dayStart);
     }).toList();
+  }
+
+  String _formatEventTimes(CalendarEventModel event) {
+    final start = event.isAllDay ? event.startTime : event.startTime.toLocal();
+    final end = event.isAllDay ? event.endTime : event.endTime.toLocal();
+    final format = event.isAllDay || DateUtils.isSameDay(start, end)
+        ? DateFormat('HH:mm')
+        : DateFormat('MMM d, HH:mm');
+    return '${format.format(start)} - ${format.format(end)}';
   }
 
   Future<String?> _currentUserId() async =>
@@ -373,7 +393,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                               .secondary),
                                       const SizedBox(width: 4),
                                       Text(
-                                          '${DateFormat('HH:mm').format(event.startTime)} - ${DateFormat('HH:mm').format(event.endTime)}',
+                                          _formatEventTimes(event),
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodyMedium),
