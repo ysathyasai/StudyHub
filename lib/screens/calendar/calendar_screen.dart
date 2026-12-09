@@ -6,16 +6,30 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key});
+  final Stream<List<CalendarEventModel>>? eventsStream;
+  final DateTime? initialDate;
+
+  const CalendarScreen({super.key, this.eventsStream, this.initialDate});
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  final _calendarService = CalendarService();
-  final _authService = AuthService();
-  DateTime _selectedDate = DateTime.now();
+  late final _calendarService = CalendarService();
+  late final _authService = AuthService();
+  late DateTime _selectedDate = widget.initialDate ?? DateTime.now();
+
+  late final Stream<List<CalendarEventModel>> _ownerEvents = _watchEvents();
+
+  Stream<List<CalendarEventModel>> _watchEvents() async* {
+    final user = await _authService.getCurrentUser();
+    if (user == null) {
+      yield const <CalendarEventModel>[];
+    } else {
+      yield* _calendarService.getEventsStream(user.uid);
+    }
+  }
 
   List<CalendarEventModel> _getEventsForDate(DateTime date, List<CalendarEventModel> events) {
     return events.where((event) {
@@ -149,9 +163,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Calendar')),
       body: StreamBuilder<List<CalendarEventModel>>(
-        stream: _authService.getCurrentUser().then((user) => 
-          user != null ? _calendarService.getEventsStream(user.uid) : Stream.value(<CalendarEventModel>[])
-        ).asStream().asyncExpand((stream) => stream),
+        stream: widget.eventsStream ?? _ownerEvents,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -193,12 +205,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   height: 80,
                   child: ListView.builder(
+                    key: ValueKey((_selectedDate.year, _selectedDate.month)),
                     scrollDirection: Axis.horizontal,
-                    itemCount: 30,
+                    itemCount: DateUtils.getDaysInMonth(
+                      _selectedDate.year,
+                      _selectedDate.month,
+                    ),
                     itemBuilder: (context, index) {
-                      final date =
-                          DateTime(_selectedDate.year, _selectedDate.month, 1)
-                              .add(Duration(days: index));
+                      final date = DateTime(
+                        _selectedDate.year,
+                        _selectedDate.month,
+                        index + 1,
+                      );
                       final isSelected = date.day == _selectedDate.day &&
                           date.month == _selectedDate.month;
                       final hasEvents = _getEventsForDate(date, events).isNotEmpty;
